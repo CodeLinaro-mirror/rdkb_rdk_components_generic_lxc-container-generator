@@ -271,6 +271,9 @@ class cConfigDobby(cConfig):
                 if "setTZ" in LocalTimeNode.attrib:
                     entry["rdkPlugins"]["localtime"]["data"]["setTZ"] = LocalTimeNode.attrib["setTZ"]
 
+                if "path" in LocalTimeNode.attrib:
+                    entry["rdkPlugins"]["localtime"]["data"]["path"] = LocalTimeNode.attrib["path"]
+
         return entry
 
     def createNetworkConf(self, configNode):
