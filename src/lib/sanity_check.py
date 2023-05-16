@@ -18,7 +18,7 @@
 ################################################################################
 import os
 import sys
-import ConfigParser
+import configparser
 import os.path
 from distutils.log import info
 
@@ -144,7 +144,7 @@ class cSanityCheck(object):
         self.parseTags(givenTags)
 
     def paresConfig(self):
-        config = ConfigParser.RawConfigParser()
+        config = configparser.RawConfigParser()
         config.optionxform = str
         config.read(self.confPath)
         self.executableDirs = config.get("EXECUTABLE","paths").split('\n')

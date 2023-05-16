@@ -17,9 +17,9 @@
 # limitations under the License.
 ################################################################################
 # allows other modules to import lib.Project, etc.
-from rootfs import cRootfs
-from launcher import cLauncher
-from config import cConfig
-from dbus import cDbus
-from sanity_check import cSanityCheck
+from .rootfs import cRootfs
+from .launcher import cLauncher
+from .config import cConfig
+from .dbus import cDbus
+from .sanity_check import cSanityCheck
 

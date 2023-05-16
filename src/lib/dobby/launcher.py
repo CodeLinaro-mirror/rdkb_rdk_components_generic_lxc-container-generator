@@ -17,8 +17,8 @@
 # limitations under the License.
 ################################################################################
 import shlex
-from json_utils import cJsonUtils
-from config import cConfigDobby
+from .json_utils import cJsonUtils
+from .config import cConfigDobby
 from .. import cLauncher
 
 merge = cJsonUtils.merge

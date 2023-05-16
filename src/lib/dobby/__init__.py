@@ -16,6 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ################################################################################
-from rootfs import cRootfsDobby
-from launcher import cLauncherDobby
-from config import cConfigDobby
+from .rootfs import cRootfsDobby
+from .launcher import cLauncherDobby
+from .config import cConfigDobby

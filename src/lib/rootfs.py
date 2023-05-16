@@ -356,9 +356,9 @@ class cRootfs(object):
 
 
     def log_warn(self, msg):
-        print "*** WARNING: [%s]: %s"%(self.name, msg)
+        print ("*** WARNING: [%s]: %s"%(self.name, msg))
     def log_err(self, msg):
-        print "*** ERROR:   [%s]: %s"%(self.name, msg)
+        print ("*** ERROR:   [%s]: %s"%(self.name, msg))
 
     def checkLibraryDeps(self):
         wasError = False

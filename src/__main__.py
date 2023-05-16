@@ -25,11 +25,10 @@ from lib import cRootfs
 from lib import cLauncher
 from lib import cConfig
 from lib import cSanityCheck
-
 try:
-    from lib.dobby import cConfigDobby
-    from lib.dobby import cRootfsDobby
-    from lib.dobby import cLauncherDobby
+    from lib.dobby.config import cConfigDobby
+    from lib.dobby.rootfs import cRootfsDobby
+    from lib.dobby.launcher import cLauncherDobby
 except ImportError:
     cConfigDobby = None
     cRootfsDobby = None
@@ -219,7 +218,7 @@ genContainer.py -r ~/user/rdk/some_path_to_rootfs -R ro -s -u 5000000 lxc_conf_D
     sleepUs = options.sleepUs
 
     if not (rootfsPath) or len(args) == 0:
-        print parser.print_help()
+        print (parser.print_help())
         exit(1)
 
     for inputXml in args:

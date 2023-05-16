@@ -18,7 +18,7 @@
 ################################################################################
 import re
 from ..cgroup import cCgroup
-from json_utils import cJsonUtils
+from .json_utils import cJsonUtils
 
 merge = cJsonUtils.merge
 

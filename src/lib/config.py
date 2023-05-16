@@ -18,10 +18,10 @@
 ################################################################################
 import os
 import re
-from dbus import cDbus
-from cgroup import cCgroup
-from sanity_check import cSanityCheck
-from logging import cLog
+from .dbus import cDbus
+from .cgroup import cCgroup
+from .sanity_check import cSanityCheck
+from .logging import cLog
 
 ################################################################################
 #   class cConfig(object):

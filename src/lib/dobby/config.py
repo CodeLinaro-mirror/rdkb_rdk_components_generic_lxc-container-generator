@@ -19,9 +19,9 @@
 import os
 import re
 from .. import cConfig
-from cgroup import cCgroupDobby
-from dbus import cDbusDobby
-from json_utils import cJsonUtils
+from .cgroup import cCgroupDobby
+from .dbus import cDbusDobby
+from .json_utils import cJsonUtils
 
 merge = cJsonUtils.merge
 

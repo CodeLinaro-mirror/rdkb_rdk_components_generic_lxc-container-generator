@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ################################################################################
-from sanity_check import cSanityCheck
+from .sanity_check import cSanityCheck
 
 ################################################################################
 #   class DeviceCgroup(object):

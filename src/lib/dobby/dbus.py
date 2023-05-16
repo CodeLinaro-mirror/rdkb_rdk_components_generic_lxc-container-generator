@@ -17,7 +17,7 @@
 # limitations under the License.
 ################################################################################
 from .. import cDbus
-from json_utils import cJsonUtils
+from .json_utils import cJsonUtils
 
 merge = cJsonUtils.merge
 
