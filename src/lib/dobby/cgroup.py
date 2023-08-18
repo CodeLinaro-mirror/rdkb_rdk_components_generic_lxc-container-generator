@@ -108,6 +108,9 @@ class cCgroupDobby(cCgroup):
             SoftMemoryLimit = CGroupNode.find("SoftMemoryLimit")
             if self.sanityCheck.validateTextEntry(SoftMemoryLimit):
                 merge(entry, {"linux": {"resources": {"memory": {"reservation": int(SoftMemoryLimit.text)}}}})
+            swappiness = CGroupNode.find("Swappiness")
+            if self.sanityCheck.validateTextEntry(swappiness):
+                merge(entry, {"linux": {"resources": {"memory": {"swappiness": int(swappiness.text)}}}})
             OOMControl = CGroupNode.find("OOMControl")
             if self.sanityCheck.validateTextEntry(OOMControl):
                 merge(entry, {"linux": {"resources": {"memory": {"disableOOMKiller": bool(OOMControl.text)}}}})
