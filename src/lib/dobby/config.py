@@ -251,6 +251,25 @@ class cConfigDobby(cConfig):
 
         return entry
 
+    def createGamepadConfig(self, configNode):
+
+        entry = {}
+
+        GamepadNode = configNode.find("Gamepad")
+
+        if GamepadNode is not None:
+            enable = GamepadNode.attrib["enable"]
+
+            if enable.lower() == "true":
+                entry["rdkPlugins"] = {
+                    "gamepad": {
+                        "required": False,
+                        "data": {}
+                    }
+                }
+
+        return entry
+
     def createLocalTimeConfig(self, configNode):
 
         entry = {}
@@ -608,6 +627,9 @@ class cConfigDobby(cConfig):
 
         print("[%s] Create Dobby LocalTime configuration" % (self.sanityCheck.getName()))
         merge(data, self.createLocalTimeConfig(configNode))
+
+        print("[%s] Create Dobby Gamepad configuration" % (self.sanityCheck.getName()))
+        merge(data, self.createGamepadConfig(configNode))
 
         if configNode.find("Rootfs") is None or configNode.find("Rootfs").attrib["create"] == "no":
             self.rootfs.setShareRootfs(True)
