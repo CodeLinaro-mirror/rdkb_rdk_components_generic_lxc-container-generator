@@ -18,9 +18,14 @@
 ################################################################################
 import os
 import sys
-import configparser
+try:
+    import configparser
+except ModuleNotFoundError:
+    import ConfigParser as configparser
 import os.path
-from distutils.log import info
+from . import dbg
+from enum import Enum
+import json
 
 ################################################################################
 #    class cTag(object)
@@ -63,7 +68,8 @@ class cTag(object):
         if(self.isAllowed(value)):
             self.value = value
         else:
-            raise Exception("[!!! ERROR !!!] The given tag was not defined in config. Tag name = %s, given value = %s, Allowed values = %s "%(self.name, value, self.allowsValues))
+            raise Exception("[!!! ERROR !!!] The given tag was not defined in config. Tag name = %s, given value = %s, Allowed values = %s " % (self.name, value, self.allowsValues))
+
 
 ################################################################################
 #    class cRangeTag(object)
@@ -88,7 +94,7 @@ class cRangeTag(object):
         m = len(parts)
 
         if m <= 0 or m > 2:
-            raise Exception("[!!! ERROR !!!] Passed range is invalid: %s "%(rrange))
+            raise Exception("[!!! ERROR !!!] Passed range is invalid: %s " % (rrange))
 
         try:
             if (parts[0] == ""):
@@ -96,24 +102,24 @@ class cRangeTag(object):
             else:
                 x = int(parts[0])
             y = x
-        except ValueError as ex:
-            raise Exception("[!!! ERROR !!!] Passed range is no numeric range: %s "%(rrange))
+        except ValueError:
+            raise Exception("[!!! ERROR !!!] Passed range is no numeric range: %s " % (rrange))
 
         if len(parts) == 2:
             try:
                 if (parts[1] == ""):
-                    y = sys.maxint
+                    y = sys.maxsize
                 else:
                     y = int(parts[1])
-            except ValueError as ex:
-                raise Exception("[!!! ERROR !!!] Passed range is no numeric range: %s "%(rrange))
+            except ValueError:
+                raise Exception("[!!! ERROR !!!] Passed range is no numeric range: %s " % (rrange))
 
         return (x <= self.value and self.value <= y)
 
     def isAllowed(self, value):
         try:
             int_value = int(value)
-        except ValueError as ex:
+        except ValueError:
             return False
 
         return int_value >= 0
@@ -122,36 +128,52 @@ class cRangeTag(object):
         if(self.isAllowed(value)):
             self.value = int(value)
         else:
-            raise Exception("[!!! ERROR !!!] The given tag was not defined in config. Tag name = %s, given value = %s, Allowed values = numeric >= 0 "%(self.name, value))
+            raise Exception("[!!! ERROR !!!] The given tag was not defined in config. Tag name = %s, given value = %s, Allowed values = numeric >= 0 " % (self.name, value))
+
 
 ################################################################################
 #   class cSanityCheck(object)
 ################################################################################
 class cSanityCheck(object):
-    def __init__(self, filename, privileged, name, rootfsPath, confPath, givenTags, enableMountCheck):
+    class LibCategory(Enum):
+        ESSENTIAL = "essential"
+        NETWORK = "network"
+
+    def __init__(self, filename, privileged, name, rootfsPath, confPath, givenTags, enableMountCheck, extRootfsList):
         self.name = name
         self.filename = filename
         self.privileged = privileged
         self.rootfsPath = rootfsPath
-        self.confPath = confPath
+        # General tool configuration file
+        self.confPath = confPath + "/config.ini"
+        # Autoinstall libs configuration file
+        self.autoInstallConfPath = confPath + "/libs_autoinstall.ini"
+        # Dictionary with lxc config option names
+        self.configOptionNamesDictPath = confPath + "/config_option_names.json"
         self.enableMountCheck = enableMountCheck
+        self.autoInstallLibs = {}
         self.dirList = []
         self.tags = []
         self.rangeTags = []
         self.writableDirs = []
         self.executableDirs = []
-        self.paresConfig()
+        self.confOptsDict = []
+        self.dbusSocket = ""
+        self.parseAutoInstallLibs()
+        self.parseConfig()
         self.parseTags(givenTags)
+        self.extRootfsList = extRootfsList
+        self.readConfigOptionNamesDict()
 
-    def paresConfig(self):
-        config = configparser.RawConfigParser()
+    def parseConfig(self):
+        config = configparser.ConfigParser()
         config.optionxform = str
         config.read(self.confPath)
-        self.executableDirs = config.get("EXECUTABLE","paths").split('\n')
-        self.writableDirs = config.get("WRITABLE","paths").split('\n')
+        self.executableDirs = config.get("EXECUTABLE", "paths").split('\n')
+        self.writableDirs = config.get("WRITABLE", "paths").split('\n')
 
         for options in config.options("TAGS"):
-            entries = config.get("TAGS",options).split('\n')
+            entries = config.get("TAGS", options).split('\n')
             tag = cTag(options)
             for entry in entries:
                 items = entry.split(",")
@@ -162,6 +184,42 @@ class cSanityCheck(object):
         for options in config.options("RANGE"):
             rangeTag = cRangeTag(options)
             self.rangeTags.append(rangeTag)
+
+        self.dbusSocket = config.get("DBUS", "SOCKET_ADDR")
+
+    def sanitizeLibName(self, name):
+        name = name.strip()
+        if name == "":
+            return False
+        else:
+            return True
+
+    def parseAutoInstallLibs(self):
+        cfg = configparser.ConfigParser()
+        cfg.optionxform = str
+        fileFound = True
+
+        # Autoinstall libs are optional so lack of configuration file is OK
+        if len(cfg.read(self.autoInstallConfPath)) == 0:
+            dbg.logTrace(1, "*** WARNING: Autoinstall libraries config file not present [%s]" % str(self.autoInstallConfPath))
+            fileFound = False
+
+        # Try to find libraries for all categories
+        for category in self.LibCategory:
+            try:
+                libs = cfg["AUTOINSTALL"][category.value].split("\n")
+                libs = list(filter(self.sanitizeLibName, libs))
+            except:
+                if fileFound is True:
+                    dbg.logTrace(1, "*** WARNING: No libs found for autoinstall category [%s]" % category.value)
+                libs = []
+
+            self.autoInstallLibs[category] = libs
+
+    def getAutoInstallLibs(self, category):
+        if not isinstance(category, self.LibCategory):
+            raise Exception("[!!! ERROR !!!] Invalid autoinstall lib category [%s]" + str(category))
+        return self.autoInstallLibs[category]
 
     def parseTags(self, tagsString):
         entries = tagsString.split(",")
@@ -180,21 +238,34 @@ class cSanityCheck(object):
     def getPlatformSettings(self):
         info = " "
         for entry in self.tags:
-            info += "%s = %s "%(entry.getName(), entry.getValue())
+            info += "%s = %s " % (entry.getName(), entry.getValue())
         return info
+
+    def getPlatformSettingValue(self, name):
+        ret = ""
+        for entry in self.tags:
+            if(entry.getName() == name):
+                ret = entry.getValue()
+                break
+        return ret
 
     def getName(self):
         return self.name
 
     def validateTextEntry(self, entry):
-        if (entry != None and entry.text != None):
+        if (entry is not None and entry.text is not None):
             return True
         else:
             return False
 
     def pathExist(self, path):
         # check if path or symlink exist
-        if (not os.path.exists(self.rootfsPath + "/" + path) and not os.path.islink(self.rootfsPath + "/" + path)) :
+        if (not os.path.exists(self.rootfsPath + "/" + path) and not os.path.islink(self.rootfsPath + "/" + path)):
+            if (self.extRootfsList is not None):
+                for ext_rootfs_path in self.extRootfsList:
+                    p = os.path.join(ext_rootfs_path + "/" + path)
+                    if os.path.exists(p) or os.path.islink(p):
+                        return True
             return False
         return True
 
@@ -214,33 +285,33 @@ class cSanityCheck(object):
         if(self.enableMountCheck):
             if (fsType == "tmpfs"):
                 if (options.find("size") == -1):
-                    raise Exception("[!!! ERROR !!!] The tmpfs type requires sieze option define. Current settings: mountBind = %s options = %s "%(mountBind, options))
+                    raise Exception("[!!! ERROR !!!] The tmpfs type requires sieze option define. Current settings: mountBind = %s options = %s " % (mountBind, options))
             if(self.isWritable(mountBind) and not self.isExecutable(mountBind)):
-                if options.find("ro") != -1 and  options.find("nosuid") != -1 and  options.find("nodev") != -1 and options.find("noexec") != -1:
+                if options.find("ro") != -1 and options.find("nosuid") != -1 and options.find("nodev") != -1 and options.find("noexec") != -1:
                     return True
                 else:
-                    raise Exception("[!!! ERROR !!!] Invalid mount bind options. Recomended nodev nosuid noexec ro  Current settings: mountBind = %s options = %s "%(mountBind, options))
+                    raise Exception("[!!! ERROR !!!] Invalid mount bind options. Recomended nodev nosuid noexec ro  Current settings: mountBind = %s options = %s " % (mountBind, options))
             elif (not self.isExecutable(mountBind) and not mountBind.startswith("/dev")):
-                if options.find("nosuid") != -1 and  options.find("nodev") != -1 and options.find("noexec") != -1:
+                if options.find("nosuid") != -1 and options.find("nodev") != -1 and options.find("noexec") != -1:
                     return True
                 else:
-                    raise Exception("[!!! ERROR !!!] Invalid mount bind options nosuid nodev noexec . Current settings: mountBind = %s options = %s "%(mountBind, options))
+                    raise Exception("[!!! ERROR !!!] Invalid mount bind options nosuid nodev noexec . Current settings: mountBind = %s options = %s " % (mountBind, options))
 
     def validateMountBind(self, mountBind, options):
         if (self.isWritable(mountBind) and (options.find("optional") == -1) and not self.pathExist(mountBind)):
-            raise Exception("[!!! ERROR !!!] Rootfs does not contain (%s) - No such file or directory"%(mountBind))
+            raise Exception("[!!! ERROR !!!] Rootfs does not contain (%s) - No such file or directory" % (mountBind))
 
     def addDir(self, dir):
         self.dirList.append(dir)
 
     def checkNestedMountBinds(self, mountBind):
         for item in self.dirList:
-            if (mountBind.startswith(item+"/")):
+            if (mountBind.startswith(item + "/")):
                 return False
         return True
 
-    def validateTags(self,node):
-        if (node != None):
+    def validateTags(self, node):
+        if (node is not None):
             for entry in self.tags:
                 if(entry.getName() in node.attrib and not entry.inSet(node.attrib[entry.getName()])):
                     return False
@@ -254,53 +325,55 @@ class cSanityCheck(object):
         if not self.validateTextEntry(entry):
             return False
         if entry.text not in valid_automount_options:
-            raise Exception("[!!! ERROR !!!] Invalid AutoMount option value (%s) in %s"%(entry.text, self.name))
+            raise Exception("[!!! ERROR !!!] Invalid AutoMount option value (%s) in %s" % (entry.text, self.name))
         return True
 
     def report_skipping_entry(self, node, path):
         # Implement notification for different types of elements
         def c_default(node):
-            v = "<"+node.tag
-            for (an,av) in node.attrib.items():
-                v += " %s=\"%s\""%(an,av)
+            v = "<" + node.tag
+            for (an, av) in list(node.attrib.items()):
+                v += " %s=\"%s\"" % (an, av)
             return v + ">"
 
         # special handling
         def c_env_var(node):
-            return "for variable = "+node.text
+            return "for variable = " + node.text
+
         def c_env_mpoint(node):
-            e=node.find("Source")
-            if e == None:
+            e = node.find("Source")
+            if e is None:
                 e = "????"
             else:
                 e = e.text
-            return "for mount point %s"%e
+            return "for mount point %s" % e
+
         def c_env_libs(node):
-            return "for variable = "+node.text
+            return "for variable = " + node.text
         handlers = {
-            "CONTAINER.LxcConfig.Environment.Variable" : c_env_var,
-            "CONTAINER.LxcConfig.Rootfs.MountPoints.Entry" : c_env_mpoint,
-            "CONTAINER.LxcConfig.Rootfs.LibsRoBindMounts.Entry" : c_env_libs
+            "CONTAINER.LxcConfig.Environment.Variable": c_env_var,
+            "CONTAINER.LxcConfig.Rootfs.MountPoints.Entry": c_env_mpoint,
+            "CONTAINER.LxcConfig.Rootfs.LibsRoBindMounts.Entry": c_env_libs
         }
-        if path.replace(".Group.",".") in handlers:
-            entryName = handlers[path.replace(".Group.",".")](node)
+        if path.replace(".Group.", ".") in handlers:
+            entryName = handlers[path.replace(".Group.", ".")](node)
         else:
             entryName = c_default(node)
         messageFooter = ""
         if "_start_line_number" in dir(node):
             if node._start_line_number == node._end_line_number:
-                messageFooter += "\t (%s:%d)"%(os.path.basename(self.filename), node._start_line_number)
+                messageFooter += "\t (%s:%d)" % (os.path.basename(self.filename), node._start_line_number)
             else:
-                messageFooter += "\t (%s:%d-%d)"%(os.path.basename(self.filename), node._start_line_number, node._end_line_number)
-        print("[%s] Skipping entry %s \t Current Settings: %s %s"%(self.getName(), entryName, self.getPlatformSettings(), messageFooter))
+                messageFooter += "\t (%s:%d-%d)" % (os.path.basename(self.filename), node._start_line_number, node._end_line_number)
+        dbg.logTrace(1, "Skipping entry %s \t Current Settings: %s %s" % (entryName, self.getPlatformSettings(), messageFooter))
 
     # Apply conditional rules on xml tree
-    def filter_out_inactive_tags(self,node,path=None):
-        if path == None:
+    def filter_out_inactive_tags(self, node, path=None):
+        if path is None:
             path = node.tag
         index = 0
         for child in node[:]:
-            cpath = path+"."+child.tag
+            cpath = path + "." + child.tag
             if not self.validateTags(child):
                 # child filtered out
                 self.report_skipping_entry(child, cpath)
@@ -308,7 +381,7 @@ class cSanityCheck(object):
                 continue
             self.filter_out_inactive_tags(child, cpath)
             if child.tag != "Group":
-                index = index+1
+                index = index + 1
                 continue
             # Special handling for <Group> element
             # Extract all sub-elements instead
@@ -316,5 +389,48 @@ class cSanityCheck(object):
             for sub in child[:]:
                 child.remove(sub)
                 node.insert(index, sub)
-                index = index+1
+                index = index + 1
             node.remove(child)
+
+    def parseRange(self, rrange):
+        x = 0
+        y = 0
+
+        parts = rrange.split("..")
+        m = len(parts)
+
+        if m <= 0 or m > 2:
+            raise Exception("[!!! ERROR !!!] Passed range is invalid: %s " % (rrange))
+
+        try:
+            if (parts[0] == ""):
+                x = 0
+            else:
+                x = int(parts[0])
+            y = x
+        except ValueError:
+            raise Exception("[!!! ERROR !!!] Passed range is no numeric range: %s " % (rrange))
+
+        if len(parts) == 2:
+            try:
+                if (parts[1] == ""):
+                    y = sys.maxsize
+                else:
+                    y = int(parts[1])
+            except ValueError:
+                raise Exception("[!!! ERROR !!!] Passed range is no numeric range: %s " % (rrange))
+        else:
+            raise Exception("[!!! ERROR !!!] Range stop value isn't set: %s " % (rrange))
+
+        rrange = range(x, y)
+        if len(rrange) == 0:
+            raise Exception("[!!! ERROR !!!] Invalid range: %s " % (rrange))
+
+        return x, y
+
+    def readConfigOptionNamesDict(self):
+        with open(self.configOptionNamesDictPath, "r") as dict_fd:
+            data = dict_fd.read()
+        self.confOptsDict = json.loads(data)
+        if len(self.confOptsDict) == 0:
+            raise Exception("[!!! ERROR !!!] Empty config option names dictionary: %s " % (self.configOptionNamesDictPath))

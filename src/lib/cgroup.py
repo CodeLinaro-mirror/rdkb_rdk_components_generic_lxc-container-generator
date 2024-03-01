@@ -16,8 +16,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ################################################################################
-from .sanity_check import cSanityCheck
-
 ################################################################################
 #   class DeviceCgroup(object):
 #
@@ -25,40 +23,41 @@ from .sanity_check import cSanityCheck
 #
 ################################################################################
 class cCgroup(object):
-    def __init__(self, sanityCheck):
+    def __init__(self, sanityCheck, swapEnabled):
         self.sanityCheck = sanityCheck
+        self.swapEnabled = swapEnabled
 
     def devNull(self):
-        return "# /dev/null\nlxc.cgroup.devices.allow = c 1:3 rw\n"
+        return "# /dev/null\n" + self.sanityCheck.confOptsDict['cgroup_devices_allow'] + " = c 1:3 rw\n"
 
     def devZero(self):
-        return "# /dev/zero\nlxc.cgroup.devices.allow = c 1:5 rw\n"
+        return "# /dev/zero\n" + self.sanityCheck.confOptsDict['cgroup_devices_allow'] + " = c 1:5 rw\n"
 
     def devFull(self):
-        return "# /dev/full\nlxc.cgroup.devices.allow = c 1:7 rw\n"
+        return "# /dev/full\n" + self.sanityCheck.confOptsDict['cgroup_devices_allow'] + " = c 1:7 rw\n"
 
     def devRandom(self):
-        return "# /dev/random\nlxc.cgroup.devices.allow = c 1:8 rw\n"
+        return "# /dev/random\n" + self.sanityCheck.confOptsDict['cgroup_devices_allow'] + " = c 1:8 rw\n"
 
     def devURandom(self):
-        return "# /dev/urandom\nlxc.cgroup.devices.allow = c 1:9 rw\n"
+        return "# /dev/urandom\n" + self.sanityCheck.confOptsDict['cgroup_devices_allow'] + " = c 1:9 rw\n"
 
     def devTty(self):
-        return "# /dev/tty\nlxc.cgroup.devices.allow = c 5:0 rw\n"
+        return "# /dev/tty\n" + self.sanityCheck.confOptsDict['cgroup_devices_allow'] + " = c 5:0 rw\n"
 
     def createLxcConfDevicesCGroup(self, CGroupNode):
 
         entry = ""
-        deviceCgroup = CGroupNode.find("DeviceCgroup");
-        if (deviceCgroup != None):
+        deviceCgroup = CGroupNode.find("DeviceCgroup")
+        if (deviceCgroup is not None):
             for device in deviceCgroup:
-                if (device != None and device.text != None):
-                    if ("name" in device.attrib and device.attrib["name"] != None):
-                        entry += "# %s\n"% device.attrib["name"]
+                if (device is not None and device.text is not None):
+                    if ("name" in device.attrib and device.attrib["name"] is not None):
+                        entry += "# %s\n" % device.attrib["name"]
                     if (device.tag == "DevicesDeny"):
-                        entry += "lxc.cgroup.devices.deny = %s\n"% device.text
+                        entry += self.sanityCheck.confOptsDict['cgroup_devices_deny'] + " = %s\n" % device.text
                     elif (device.tag == "DevicesAllow"):
-                        entry += "lxc.cgroup.devices.allow = %s\n"% device.text
+                        entry += self.sanityCheck.confOptsDict['cgroup_devices_allow'] + " = %s\n" % device.text
                 elif (device.tag == "AllowDefaultDevices" and "enable" in device.attrib and device.attrib["enable"] == "yes"):
                     entry += "# default allowed devices\n"
                     entry += self.devNull()
@@ -72,88 +71,97 @@ class cCgroup(object):
     def createCGroupConf(self, CGroupNode):
 
         entry = ""
-        if CGroupNode != None:
+        if CGroupNode is not None:
 
             entry += "\n# CGroup Container Configuration\n"
 
+        # Directory for cgroup
+#            if 'cgroup_dir' in self.sanityCheck.confOptsDict:
+#                entry += self.sanityCheck.confOptsDict['cgroup_dir'] + " = lxc\n"
+            if 'cgroup_relative' in self.sanityCheck.confOptsDict:
+                entry += self.sanityCheck.confOptsDict['cgroup_relative'] + " = 1\n"
+
         # MEMORY
-            memoryLimit = CGroupNode.find("MemoryLimit");
-            if (memoryLimit != None and memoryLimit.text != None):
-                entry += "lxc.cgroup.memory.limit_in_bytes = %s\n"%memoryLimit.text
+            memoryLimit = CGroupNode.find("MemoryLimit")
+            if (memoryLimit is not None and memoryLimit.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_memory_limit'] + " = %s\n" % memoryLimit.text
 
-            memoryMemSwapLimit = CGroupNode.find("MemoryMemSwapLimit")
-            if (memoryMemSwapLimit != None and memoryMemSwapLimit.text != None):
-                entry += "lxc.cgroup.memory.memsw.limit_in_bytes = %s\n"%memoryMemSwapLimit.text
+            if (self.swapEnabled == True):
+                memoryMemSwapLimit = CGroupNode.find("MemoryMemSwapLimit")
+                if (memoryMemSwapLimit is None):
+                    memoryMemSwapLimit = memoryLimit
+                if (memoryMemSwapLimit is not None and memoryMemSwapLimit.text is not None):
+                    entry += self.sanityCheck.confOptsDict['cgroup_memory_memsw_limit'] + " = %s\n" % memoryMemSwapLimit.text
 
-            SoftMemoryLimit = CGroupNode.find("SoftMemoryLimit");
-            if (SoftMemoryLimit != None and SoftMemoryLimit.text != None):
-                entry += "lxc.cgroup.memory.soft_limit_in_bytes = %s\n"%SoftMemoryLimit.text
+            SoftMemoryLimit = CGroupNode.find("SoftMemoryLimit")
+            if (SoftMemoryLimit is not None and SoftMemoryLimit.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_memory_soft_limit'] + " = %s\n" % SoftMemoryLimit.text
 
-            OOMControl = CGroupNode.find("OOMControl");
-            if (OOMControl != None and OOMControl.text != None):
-                entry += "lxc.cgroup.memory.oom_control = %s\n"%OOMControl.text
+            OOMControl = CGroupNode.find("OOMControl")
+            if (OOMControl is not None and OOMControl.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_memory_oom_control'] + " = %s\n" % OOMControl.text
 
         # CPU
-            CpuShares = CGroupNode.find("CpuShares");
-            if (CpuShares != None and CpuShares.text != None):
-                entry += "lxc.cgroup.cpu.shares = %s\n"%CpuShares.text
+            CpuShares = CGroupNode.find("CpuShares")
+            if (CpuShares is not None and CpuShares.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpu_shares'] + " = %s\n" % CpuShares.text
 
-            CpuRtRuntimeUS = CGroupNode.find("CpuRtRuntimeUS");
-            if (CpuRtRuntimeUS != None and CpuRtRuntimeUS.text != None):
-                entry += "lxc.cgroup.cpu.rt_runtime_us = %s\n"%CpuRtRuntimeUS.text
+            CpuRtRuntimeUS = CGroupNode.find("CpuRtRuntimeUS")
+            if (CpuRtRuntimeUS is not None and CpuRtRuntimeUS.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpu_rt_runtime_us'] + " = %s\n" % CpuRtRuntimeUS.text
 
-            CpuRtRuntimePeriod = CGroupNode.find("CpuRtRuntimePeriod");
-            if (CpuRtRuntimePeriod != None and CpuRtRuntimePeriod.text != None):
-                entry += "lxc.cgroup.cpu.rt_period_us = %s\n"%CpuRtRuntimePeriod.text
+            CpuRtRuntimePeriod = CGroupNode.find("CpuRtRuntimePeriod")
+            if (CpuRtRuntimePeriod is not None and CpuRtRuntimePeriod.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpu_rt_period_us'] + " = %s\n" % CpuRtRuntimePeriod.text
 
         # CPUSET
-            CpusetCpus = CGroupNode.find("CpusetCpus");
-            if (CpusetCpus != None and CpusetCpus.text != None):
-                entry += "lxc.cgroup.cpuset.cpus = %s\n"%CpusetCpus.text
+            CpusetCpus = CGroupNode.find("CpusetCpus")
+            if (CpusetCpus is not None and CpusetCpus.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_cpus'] + " = %s\n" % CpusetCpus.text
 
-            CpusetCpuExlusive = CGroupNode.find("CpusetCpuExlusive");
-            if (CpusetCpuExlusive != None and CpusetCpuExlusive.text != None):
-                entry += "lxc.cgroup.cpuset.cpu_exclusive = %s\n"%CpusetCpuExlusive.text
+            CpusetCpuExlusive = CGroupNode.find("CpusetCpuExlusive")
+            if (CpusetCpuExlusive is not None and CpusetCpuExlusive.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_cpu_exclusive'] + " = %s\n" % CpusetCpuExlusive.text
 
-            CpusetMems = CGroupNode.find("CpusetMems");
-            if (CpusetMems != None and CpusetMems.text != None):
-                entry += "lxc.cgroup.cpuset.mems = %s\n"%CpusetMems.text
+            CpusetMems = CGroupNode.find("CpusetMems")
+            if (CpusetMems is not None and CpusetMems.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_mems'] + " = %s\n" % CpusetMems.text
 
-            CpusetMemExclusive = CGroupNode.find("CpusetMemExclusive");
-            if (CpusetMemExclusive != None and CpusetMemExclusive.text != None):
-                entry += "lxc.cgroup.cpuset.mem_exclusive = %s\n"%CpusetMemExclusive.text
+            CpusetMemExclusive = CGroupNode.find("CpusetMemExclusive")
+            if (CpusetMemExclusive is not None and CpusetMemExclusive.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_mem_exclusive'] + " = %s\n" % CpusetMemExclusive.text
 
-            CpusetMemHardwall = CGroupNode.find("CpusetMemHardwall");
-            if (CpusetMemHardwall != None and CpusetMemHardwall.text != None):
-                entry += "lxc.cgroup.cpuset.mem_hardwall = %s\n"%CpusetMemHardwall.text
+            CpusetMemHardwall = CGroupNode.find("CpusetMemHardwall")
+            if (CpusetMemHardwall is not None and CpusetMemHardwall.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_mem_hardwall'] + " = %s\n" % CpusetMemHardwall.text
 
-            CpusetMemoryMigrate = CGroupNode.find("CpusetMemoryMigrate");
-            if (CpusetMemoryMigrate != None and CpusetMemoryMigrate.text != None):
-                entry += "lxc.cgroup.cpuset.memory_migrate = %s\n"%CpusetMemoryMigrate.text
+            CpusetMemoryMigrate = CGroupNode.find("CpusetMemoryMigrate")
+            if (CpusetMemoryMigrate is not None and CpusetMemoryMigrate.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_memory_migrate'] + " = %s\n" % CpusetMemoryMigrate.text
 
-            CpusetMemoryPreasureEnabled = CGroupNode.find("CpusetMemoryPreasureEnabled");
-            if (CpusetMemoryPreasureEnabled != None and CpusetMemoryPreasureEnabled.text != None):
-                entry += "lxc.cgroup.cpuset.memory_pressure_enabled = %s\n"%CpusetMemoryPreasureEnabled.text
+            CpusetMemoryPreasureEnabled = CGroupNode.find("CpusetMemoryPreasureEnabled")
+            if (CpusetMemoryPreasureEnabled is not None and CpusetMemoryPreasureEnabled.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_memory_pressure_enabled'] + " = %s\n" % CpusetMemoryPreasureEnabled.text
 
-            CpusetMemoryPreasure = CGroupNode.find("CpusetMemoryPreasure");
-            if (CpusetMemoryPreasure != None and CpusetMemoryPreasure.text != None):
-                entry += "lxc.cgroup.cpuset.cpuset.memory_pressure = %s\n"%CpusetMemoryPreasure.text
+            CpusetMemoryPreasure = CGroupNode.find("CpusetMemoryPreasure")
+            if (CpusetMemoryPreasure is not None and CpusetMemoryPreasure.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_cpuset_memory_pressure'] + " = %s\n" % CpusetMemoryPreasure.text
 
-            CpusetMemorySpreadPage = CGroupNode.find("CpusetMemorySpreadPage");
-            if (CpusetMemorySpreadPage != None and CpusetMemorySpreadPage.text != None):
-                entry += "lxc.cgroup.cpuset.cpuset.memory_spread_page = %s\n"%CpusetMemorySpreadPage.text
+            CpusetMemorySpreadPage = CGroupNode.find("CpusetMemorySpreadPage")
+            if (CpusetMemorySpreadPage is not None and CpusetMemorySpreadPage.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_cpuset_memory_spread_page'] + " = %s\n" % CpusetMemorySpreadPage.text
 
-            CpusetMemorySpreadSlab = CGroupNode.find("CpusetMemorySpreadSlab");
-            if (CpusetMemorySpreadSlab != None and CpusetMemorySpreadSlab.text != None):
-                entry += "lxc.cgroup.cpuset.cpuset.memory_spread_slab = %s\n"%CpusetMemorySpreadSlab.text
+            CpusetMemorySpreadSlab = CGroupNode.find("CpusetMemorySpreadSlab")
+            if (CpusetMemorySpreadSlab is not None and CpusetMemorySpreadSlab.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_cpuset_memory_spread_slab'] + " = %s\n" % CpusetMemorySpreadSlab.text
 
-            CpusetSchedLoadBalance = CGroupNode.find("CpusetSchedLoadBalance");
-            if (CpusetSchedLoadBalance != None and CpusetSchedLoadBalance.text != None):
-                entry += "lxc.cgroup.cpuset.cpuset.sched_load_balance = %s\n"%CpusetSchedLoadBalance.text
+            CpusetSchedLoadBalance = CGroupNode.find("CpusetSchedLoadBalance")
+            if (CpusetSchedLoadBalance is not None and CpusetSchedLoadBalance.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_cpuset_sched_load_balance'] + " = %s\n" % CpusetSchedLoadBalance.text
 
-            CpusetSchedDomainLevel = CGroupNode.find("CpusetSchedDomainLevel");
-            if (CpusetSchedDomainLevel != None and CpusetSchedDomainLevel.text != None):
-                entry += "lxc.cgroup.cpuset.cpuset.sched_relax_domain_level = %s\n"%CpusetSchedDomainLevel.text
+            CpusetSchedDomainLevel = CGroupNode.find("CpusetSchedDomainLevel")
+            if (CpusetSchedDomainLevel is not None and CpusetSchedDomainLevel.text is not None):
+                entry += self.sanityCheck.confOptsDict['cgroup_cpuset_cpuset_sched_relax_domain_level'] + " = %s\n" % CpusetSchedDomainLevel.text
 
             entry += "\n# CGroup Device Configuration\n"
             entry += self.createLxcConfDevicesCGroup(CGroupNode)

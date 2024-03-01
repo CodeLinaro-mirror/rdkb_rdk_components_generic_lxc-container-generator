@@ -30,8 +30,8 @@ merge = cJsonUtils.merge
 #
 ################################################################################
 class cCgroupDobby(cCgroup):
-    def __init__(self, sanityCheck):
-        super(cCgroupDobby, self).__init__(sanityCheck)
+    def __init__(self, sanityCheck, swapEnabled):
+        super(cCgroupDobby, self).__init__(sanityCheck, swapEnabled)
 
     def createLxcConfDevicesCGroup(self, CGroupNode):
 

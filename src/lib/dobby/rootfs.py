@@ -28,8 +28,8 @@ from .. import cRootfs
 #
 ################################################################################
 class cRootfsDobby(cRootfs):
-    def __init__(self, name, rootfsPath, shareRootfs):
-        super(cRootfsDobby, self).__init__(name, rootfsPath, shareRootfs)
+    def __init__(self, name, rootfsPath, shareRootfs, extRootfsList):
+        super(cRootfsDobby, self).__init__(name, rootfsPath, shareRootfs, extRootfsList)
 
     def getPathRootfsTarget(self):
         return "/container/%s/rootfs_dobby" % self.name

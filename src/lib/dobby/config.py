@@ -34,8 +34,8 @@ merge = cJsonUtils.merge
 #
 ################################################################################
 class cConfigDobby(cConfig):
-    def __init__(self, sanityCheck, rootfs, privileged, append, prevUserName, prevGroupName):
-        super(cConfigDobby, self).__init__(sanityCheck, rootfs, privileged, append, prevUserName, prevGroupName)
+    def __init__(self, sanityCheck, rootfs, privileged, crashReporting, append, prevUserName, prevGroupName, swapEnabled, capsGenerationEnabled):
+        super(cConfigDobby, self).__init__(sanityCheck, rootfs, privileged, crashReporting, append, prevUserName, prevGroupName, swapEnabled, capsGenerationEnabled)
         self.autodev = False
 
     def createEnvConf(self, configNode):
@@ -591,7 +591,7 @@ class cConfigDobby(cConfig):
         data["hostname"] = self.rootfs.getSandboxName()
 
         print("[%s] Create Dobby CGROUP configuration" % (self.sanityCheck.getName()))
-        cgroup = cCgroupDobby(self.sanityCheck)
+        cgroup = cCgroupDobby(self.sanityCheck, self.swapEnabled)
         merge(data, cgroup.createCGroupConf(configNode.find("CGroupSettings")))
 
         merge(data, self.generateCapsSettings(configNode))
@@ -636,7 +636,7 @@ class cConfigDobby(cConfig):
 
         if not self.rootfs.isRootfsShared():
             print("[%s] Create Dobby D-Bus configuration" % (self.sanityCheck.getName()))
-            dbus = cDbusDobby(self.rootfs)
+            dbus = cDbusDobby(self.rootfs, self.sanityCheck.dbusSocket, self.sanityCheck.confOptsDict)
             merge(data, dbus.createDbusConf(configNode.find("Dbus")))
 
             rootfsNode = configNode.find("Rootfs")

@@ -16,6 +16,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ################################################################################
+from . import dbg
+
+
 ################################################################################
 #   class cDbus(object):
 #
@@ -23,29 +26,40 @@
 #
 ################################################################################
 class cDbus(object):
-    def __init__(self, rootfs):
+    def __init__(self, rootfs, socketPath, confOptsDict):
         self.rootfs = rootfs
+        self.enable = False
+        self.socketPath = socketPath.strip("/")
+        self.confOptsDict = confOptsDict
+
+    def isEnabled(self):
+        return self.enable
 
     def getSocketPath(self):
-        return "var/run/dbus/system_bus_socket"
+        return self.socketPath
 
-    def getLibDbusPath(self):
-        return "usr/lib/libdbus-1.so.3"
+    def getLibDbus(self):
+        return "libdbus-1"
 
-    def createDbusConf(self, dbusNode):
-        entry =""
+    def createDbusConf(self, config, dbusNode):
+        entry = ""
+        self.enable = False
 
-        if dbusNode != None:
+        if dbusNode is not None:
             enable = dbusNode.attrib["enable"]
-            entry += "\n# LXC bindings for D-Bus\n"
             if (enable == "true"):
-                entry += "lxc.mount.entry = /%s %s none rw,bind,nosuid,nodev,noexec 0 0\n"%(self.getSocketPath(), self.getSocketPath())
+                entry += "\n# LXC configuration for D-Bus\n"
+                if not self.getSocketPath():
+                    raise Exception("[!!! ERROR !!!] DBus option is set, but socket addr is empty. Check config.ini.")
+                entry += self.confOptsDict['environment'] + " = DBUS_SESSION_BUS_ADDRESS=unix:path=/%s\n" % (self.getSocketPath())
+                entry += self.confOptsDict['mount_entry'] + " = /%s %s none rw,bind,nosuid,nodev,noexec 0 0\n" % (self.getSocketPath(), self.getSocketPath())
 
-                entry += "lxc.mount.entry = /%s %s none ro,bind,nosuid,nodev  0 0\n"%(self.getLibDbusPath(), self.getLibDbusPath())
+                entry += "# Library: '%s' added with auto-found dependencies.\n" % self.getLibDbus()
+                dbg.logTrace(1, "Installing libraries for D-Bus configuration")
+                config.processLibBinding(self.getLibDbus())
 
-                self.rootfs.makeFile( "%s/%s"%(self.rootfs.getPathRootfsHost(), self.getSocketPath()))
-                self.rootfs.createMountPointForFile(self.getLibDbusPath())
-
+                self.rootfs.createMountPointForFile(self.getSocketPath())
+                self.enable = True
             else:
                 entry = "\n# D-Bus disabled\n"
 

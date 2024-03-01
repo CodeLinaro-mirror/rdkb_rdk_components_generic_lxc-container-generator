@@ -31,8 +31,8 @@ merge = cJsonUtils.merge
 #
 ################################################################################
 class cLauncherDobby(cLauncher):
-    def __init__(self, sanityCheck, rootfs, sleepUs):
-        super(cLauncherDobby, self).__init__(sanityCheck, rootfs, sleepUs)
+    def __init__(self, sanityCheck, rootfs):
+        super(cLauncherDobby, self).__init__(sanityCheck, rootfs)
 
     def createLauncher(self, paramsNode):
 

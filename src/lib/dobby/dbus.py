@@ -29,8 +29,8 @@ merge = cJsonUtils.merge
 #
 ################################################################################
 class cDbusDobby(cDbus):
-    def __init__(self, rootfs):
-        super(cDbusDobby, self).__init__(rootfs)
+    def __init__(self, rootfs, socketPath, confOptsDict):
+        super(cDbusDobby, self).__init__(rootfs, socketPath, confOptsDict)
 
     def createDbusConf(self, dbusNode):
         entry = {}
